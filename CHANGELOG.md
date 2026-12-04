@@ -1,5 +1,11 @@
 # Changelog
 
+## [6.26.2](https://github.com/yao-pkg/pkg/compare/v6.26.1...v6.26.2) (2026-12-04)
+
+### Features
+
+- bump fetch 3.6.9 with nodejs 24.23.0, 26.14.0 ([#339](https://github.com/yao-pkg/pkg/issues/339)) ([e1c3bfe](https://github.com/yao-pkg/pkg/commit/e1c3bfe46f94e7beb6d3e2f17edbd114166362dd))
+
 ## [6.26.1](https://github.com/yao-pkg/pkg/compare/v6.26.0...v6.26.1) (2026-11-27)
 
 ### Bug Fixes
