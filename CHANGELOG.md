@@ -1,5 +1,11 @@
 # Changelog
 
+## [6.26.3](https://github.com/yao-pkg/pkg/compare/v6.26.2...v6.26.3) (2026-12-05)
+
+### Features
+
+- bump fetch 3.6.10 ([#342](https://github.com/yao-pkg/pkg/issues/342)) ([34e8a13](https://github.com/yao-pkg/pkg/commit/34e8a134e632ddd100b1363befd3507d3de58e71))
+
 ## [6.26.2](https://github.com/yao-pkg/pkg/compare/v6.26.1...v6.26.2) (2026-12-04)
 
 ### Features
