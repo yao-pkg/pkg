@@ -11,13 +11,13 @@ description: Build-time and runtime environment variables that influence pkg beh
 
 Set before running the `pkg` command.
 
-| Variable                     | Default         | Description                                                                          |
-| ---------------------------- | --------------- | ------------------------------------------------------------------------------------ |
-| `PKG_CACHE_PATH`             | `~/.pkg-cache/` | Where `pkg-fetch` caches downloaded Node.js base binaries                            |
-| `PKG_IGNORE_TAG`             | unset           | If set, `pkg-fetch` ignores the built-in release tag and uses `latest`               |
-| `HTTP_PROXY` / `HTTPS_PROXY` | unset           | Proxy forwarded to `pkg-fetch` downloads                                             |
-| `PKG_STRICT_VER`             | unset           | Enable walker assertions — each file state must apply to a real file, not a symlink  |
-| `NODE_OPTIONS`               | unset           | Honoured as per Node.js; see [Troubleshooting](/guide/troubleshooting) for conflicts |
+| Variable                     | Default         | Description                                                                            |
+| ---------------------------- | --------------- | -------------------------------------------------------------------------------------- |
+| `PKG_CACHE_PATH`             | `~/.pkg-cache/` | Where `pkg-fetch` caches downloaded Node.js base binaries (SEA mode uses `<path>/sea`) |
+| `PKG_IGNORE_TAG`             | unset           | If set, `pkg-fetch` ignores the built-in release tag and uses `latest`                 |
+| `HTTP_PROXY` / `HTTPS_PROXY` | unset           | Proxy forwarded to `pkg-fetch` downloads                                               |
+| `PKG_STRICT_VER`             | unset           | Enable walker assertions — each file state must apply to a real file, not a symlink    |
+| `NODE_OPTIONS`               | unset           | Honoured as per Node.js; see [Troubleshooting](/guide/troubleshooting) for conflicts   |
 
 For the full `pkg-fetch` environment list, see the [`pkg-fetch` README](https://github.com/yao-pkg/pkg-fetch#environment).
 
@@ -34,8 +34,8 @@ Set when **running** a binary produced by `pkg`.
 | `SIZE_LIMIT_PKG`        | `5242880` (5 MB)      | With `DEBUG_PKG`, log files larger than this many bytes                                   |
 | `FOLDER_LIMIT_PKG`      | `10485760` (10 MB)    | With `DEBUG_PKG`, log folders larger than this many bytes                                 |
 
-::: warning PKG_EXECPATH
-`PKG_EXECPATH` is set by `pkg` at runtime and **should not be overridden in normal use**. There is one documented exception: when spawning a child process via `child_process` where you want the child to run a _different_ Node.js binary instead of the packaged one. Set `PKG_EXECPATH: ''` in the child's `env` — see the [child_process recipe in Troubleshooting](/guide/troubleshooting#error-cannot-find-module-xxx-when-using-child-process).
+::: warning PKG*EXECPATH
+`PKG_EXECPATH` is set by `pkg` at runtime and **should not be overridden in normal use**. There is one documented exception: when spawning a child process via `child_process` where you want the child to run a \_different* Node.js binary instead of the packaged one. Set `PKG_EXECPATH: ''` in the child's `env` — see the [child_process recipe in Troubleshooting](/guide/troubleshooting#error-cannot-find-module-xxx-when-using-child-process).
 :::
 
 ## Examples
