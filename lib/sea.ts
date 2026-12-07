@@ -288,6 +288,14 @@ const MUSL_ARCHS: readonly NodeArch[] = ['x64', 'arm64'];
  * musl (`alpine`), riscv64 and loong64 builds are only published on
  * unofficial-builds.nodejs.org; everything else is on nodejs.org/dist.
  */
+/** SEA downloads live under the same PKG_CACHE_PATH root pkg-fetch uses. */
+export function getSeaCacheDir(): string {
+  return join(
+    process.env.PKG_CACHE_PATH || join(homedir(), '.pkg-cache'),
+    'sea',
+  );
+}
+
 export function getNodeDist(target: PlatformArch): NodeDist {
   const os = getNodeOs(target.platform);
   const arch = getNodeArch(target.arch);
@@ -436,7 +444,7 @@ async function getNodejsExecutable(
   const { os } = dist;
   const { fileName, url, checksumUrl } = getNodeArchive(dist, nodeVersion);
 
-  const downloadDir = join(homedir(), '.pkg-cache', 'sea');
+  const downloadDir = getSeaCacheDir();
 
   // Ensure the download directory exists
   if (!(await exists(downloadDir))) {
