@@ -1,0 +1,8 @@
+{
+  "name": "test-80-compression-before-exit-twice",
+  "version": "1.0.0",
+  "bin": "test.js",
+  "pkg": {
+    "assets": "data.txt"
+  }
+}
