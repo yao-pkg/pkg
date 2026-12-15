@@ -44,8 +44,11 @@ describe('extract (tar.gz)', () => {
     const nodePath = await extract('linux', archivePath);
 
     assert.equal(nodePath, join(dir, NODE_DIR, 'bin', 'node'));
-    assert.equal((await stat(nodePath)).mode & 0o111, 0o111);
-    assert.deepEqual(await readdir(join(dir, NODE_DIR, 'bin')), [
+    // Windows has no exec bits; the tar path only runs for linux/darwin targets.
+    if (process.platform !== 'win32') {
+      assert.equal((await stat(nodePath)).mode & 0o111, 0o111);
+    }
+    assert.deepEqual((await readdir(join(dir, NODE_DIR, 'bin'))).sort(), [
       'node',
       'node.ok',
     ]);
