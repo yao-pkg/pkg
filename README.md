@@ -25,11 +25,6 @@
   <a href="https://www.cybus.io"><img src="docs-site/public/sponsors/cybus.svg" alt="Cybus" width="200" /></a>
 </p>
 
-<p align="center">
-  <sub>Past sponsors</sub><br />
-  <a href="https://dotenvx.com"><img src="https://dotenvx.com/logo.png" alt="dotenvx" width="50" height="50" /></a>
-</p>
-
 ---
 
 `pkg` takes your Node.js project and ships it as a single binary that runs on devices without Node.js installed. Cross-compile for Linux, macOS, and Windows from any host.
@@ -65,6 +60,10 @@ Everything lives on the docs site:
 ## About this fork
 
 This is **`yao-pkg/pkg`** — the actively maintained fork of the archived [`vercel/pkg`](https://github.com/vercel/pkg). New releases ship as [`@yao-pkg/pkg`](https://www.npmjs.com/package/@yao-pkg/pkg).
+
+## Past sponsors
+
+Thanks to [dotenvx](https://dotenvx.com) for sponsoring this project in the past.
 
 ## License
 
