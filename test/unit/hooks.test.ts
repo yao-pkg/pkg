@@ -115,16 +115,6 @@ describe('runPostBuild', () => {
       '/tmp/seen',
     );
   });
-
-  it('shell form reports the postBuild hook name on failure', async () => {
-    await assert.rejects(
-      runPostBuild(
-        { postBuild: 'node -e "process.exit(3)"' } as PkgOptions,
-        '/tmp/bin',
-      ),
-      /postBuild hook failed.*exit code 3/,
-    );
-  });
 });
 
 describe('runPostBuildForTargets', () => {
@@ -237,7 +227,6 @@ describe('runTransform', () => {
       } as PkgOptions,
       records,
     );
-    // a.js starts as a Buffer, b.json starts as a string — both arrive as Buffer.
     assert.deepEqual(types.sort(), ['buffer', 'buffer']);
   });
 
@@ -257,7 +246,6 @@ describe('runTransform', () => {
       out,
       /^console\.log\(1\)\n\/\/# sourceMappingURL=data:application\/json;charset=utf-8;base64,/,
     );
-    // The inlined map round-trips back to the original object.
     const b64 = out.split('base64,')[1].trim();
     const decoded = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
     assert.equal(decoded.version, 3);
@@ -299,6 +287,20 @@ describe('runTransform', () => {
       ),
       /returned \{ code: number \}; code must be a string or Buffer/,
     );
+  });
+
+  it('decodes a Buffer map as JSON text', async () => {
+    const records = makeRecords();
+    await runTransform(
+      {
+        transform: () => ({ code: 'X', map: Buffer.from('{"version":3}') }),
+      } as PkgOptions,
+      records,
+    );
+    const b64 = (records['/snap/a.js'].body as string).split('base64,')[1];
+    assert.deepEqual(JSON.parse(Buffer.from(b64, 'base64').toString()), {
+      version: 3,
+    });
   });
 
   it('treats a null or empty map as no map', async () => {

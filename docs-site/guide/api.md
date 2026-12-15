@@ -221,7 +221,9 @@ maps are read by Node's `--enable-source-maps` and only apply to files loaded
 The map ships inside the binary as-is. `sourcesContent` embeds your original,
 un-minified source (drop it if the transform is meant to obfuscate), and
 absolute paths in `sources` / `sourceRoot` expose the build machine's layout,
-so pass your tool a relative file name:
+so pass your tool a relative file name. In the traditional pipeline, ESM files
+reach `transform` already converted to CommonJS, so their maps point at that
+output, not at the file on disk:
 
 ```js
 transform: async (file, contents) => {

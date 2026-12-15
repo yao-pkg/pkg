@@ -9,7 +9,12 @@ import type { FileRecords, PkgOptions, TransformResult } from './types';
 // sourceMappingURL the transform already emitted is replaced, not duplicated.
 function inlineSourceMap(code: string | Buffer, map: string | object): string {
   const text = Buffer.isBuffer(code) ? code.toString('utf8') : code;
-  const json = typeof map === 'string' ? map : JSON.stringify(map);
+  const json =
+    typeof map === 'string'
+      ? map
+      : Buffer.isBuffer(map)
+        ? map.toString('utf8')
+        : JSON.stringify(map);
   const b64 = Buffer.from(json, 'utf8').toString('base64');
   const stripped = text.replace(/\n?\/\/# sourceMappingURL=\S*\s*$/, '');
   return `${stripped}\n//# sourceMappingURL=data:application/json;charset=utf-8;base64,${b64}\n`;

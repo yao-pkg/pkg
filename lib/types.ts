@@ -67,7 +67,7 @@ export type PostBuildHook = (output: string) => void | Promise<void>;
 export interface TransformResult {
   /** Replacement file contents. */
   code: string | Buffer;
-  /** Source map (JSON string or object); `null` or `''` means no map. */
+  /** Source map (JSON string, Buffer or object); `null` / `''` = no map. */
   map?: string | object | null;
 }
 
@@ -76,11 +76,10 @@ export interface TransformResult {
  * refinement, but before bytecode compilation and compression. Use for
  * minification, obfuscation, or any other content rewrite.
  *
- * Receives the absolute on-disk file path and the current contents (always
- * a Buffer — normalized regardless of whether an earlier step rewrote the
- * file in memory, so the input type is stable). Return the replacement
- * bytes/string, a {@link TransformResult} (`{ code, map }`) to also attach a
- * source map, or `undefined`/`void` to leave the file unchanged.
+ * Receives the absolute on-disk file path and the current contents. Return
+ * the replacement bytes/string, a {@link TransformResult} (`{ code, map }`)
+ * to also attach a source map, or `undefined`/`void` to leave the file
+ * unchanged.
  */
 export type TransformHook = (
   filePath: string,
