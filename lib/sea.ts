@@ -141,8 +141,7 @@ export type SeaOptions = {
   seaConfig?: SeaConfig;
   signature?: boolean;
   targets: (NodeTarget & Partial<Target>)[];
-  /** Resolved pkg config — threaded explicitly to run the right postBuild
-   * hook without relying on the process-wide options singleton. */
+  /** Resolved pkg config, passed in rather than read from the options singleton. */
   pkg: PkgOptions;
 } & GetNodejsExecutableOptions;
 

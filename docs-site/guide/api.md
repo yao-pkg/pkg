@@ -212,10 +212,12 @@ await exec({
 
 To preserve a source map, return `{ code, map }` — `pkg` inlines the map as a
 `//# sourceMappingURL=data:...` comment appended to `code` (a single VFS entry,
-no sibling `.map` file). Inline maps are read by Node's `--enable-source-maps`,
-and only apply to files shipped **as source** — bytecode (the default) strips
-source, so pair this with `bytecode: false` / `fallbackToSource` for maps to
-take effect:
+no sibling `.map` file). A `null` or empty `map` is treated as no map. Inline
+maps are read by Node's `--enable-source-maps` and only apply to files shipped
+**as source**: always in SEA mode, and in the traditional pipeline only for
+files marked `public` / `publicPackages` (everything else becomes bytecode).
+A map that carries `sourcesContent` embeds your original, un-minified source in
+the binary, so drop that field if the transform is meant to obfuscate:
 
 ```js
 transform: async (file, contents) => {

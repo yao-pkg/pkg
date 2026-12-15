@@ -63,15 +63,17 @@ export type PostBuildHook = (output: string) => void | Promise<void>;
  * code plus an optional source map. When `map` is present it is embedded as
  * an inline `//# sourceMappingURL=data:...` comment appended to `code`, so a
  * single VFS entry remains (no sibling `.map` file). Inline maps are picked
- * up by Node's `--enable-source-maps`; they only apply to files shipped as
- * source — bytecode (the default) strips source, so combine with
- * `bytecode:false` / `fallbackToSource` for maps to take effect.
+ * up by Node's `--enable-source-maps` and only apply to files shipped as
+ * source: always in SEA mode, and in the traditional pipeline only for
+ * `public` / `publicPackages` files (others become bytecode). A map with
+ * `sourcesContent` embeds the original source in the binary.
  */
 export interface TransformResult {
   /** Replacement file contents. */
   code: string | Buffer;
-  /** Source map (JSON string or object) to inline into `code`. */
-  map?: string | object;
+  /** Source map (JSON string or object) to inline into `code`. `null` or
+   * `''` (what Babel / esbuild return with maps off) means no map. */
+  map?: string | object | null;
 }
 
 /**
@@ -86,7 +88,7 @@ export interface TransformResult {
  * source map, or `undefined`/`void` to leave the file unchanged.
  */
 export type TransformHook = (
-  file: string,
+  filePath: string,
   contents: Buffer,
 ) =>
   | string
@@ -145,9 +147,7 @@ export interface PkgBaseOptions {
    * Per-file content transform applied after walking and refinement, before
    * bytecode and compression. Function-only — shell-string transforms are
    * not supported because piping every file through a child process would
-   * be prohibitively slow. Receives `(file, contents)` (contents is always a
-   * Buffer) and returns the replacement bytes/string, a `{ code, map }`
-   * object to also inline a source map, or void to keep the file unchanged.
+   * be prohibitively slow. See {@link TransformHook} for its contract.
    */
   transform?: TransformHook;
 }
@@ -265,11 +265,7 @@ export interface SeaEnhancedOptions {
   params: WalkerParams;
   addition?: string;
   doCompress?: CompressType;
-  /**
-   * Resolved pkg config for this build, threaded explicitly so the SEA
-   * pipeline runs the right `transform`/`postBuild` hooks even when multiple
-   * `exec()` calls share the process-wide options singleton concurrently.
-   */
+  /** Resolved pkg config, passed in rather than read from the options singleton. */
   pkg: PkgOptions;
 }
 

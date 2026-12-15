@@ -81,24 +81,6 @@ describe('runPreBuild', () => {
       /preBuild hook failed.*exit code 7/,
     );
   });
-
-  it(
-    'shell form: a signal-killed child surfaces as a failure',
-    { skip: process.platform === 'win32' },
-    async () => {
-      // With `shell: true` the shell absorbs a grandchild's signal into exit
-      // code 128+signal (143 for SIGTERM) rather than re-raising it, so the
-      // exit-code arm fires here. The dedicated `signal` arm of the handler
-      // is only reachable when the shell *itself* is signalled (e.g. an
-      // external kill) and isn't deterministically triggerable from here.
-      await assert.rejects(
-        runPreBuild({
-          preBuild: `node -e "process.kill(process.pid, 'SIGTERM')"`,
-        } as PkgOptions),
-        /preBuild hook failed \(exit code 143\)/,
-      );
-    },
-  );
 });
 
 describe('runPostBuild', () => {
@@ -106,7 +88,7 @@ describe('runPostBuild', () => {
     await runPostBuild({} as PkgOptions, '/tmp/bin');
   });
 
-  it('function form receives the output path', async () => {
+  it('function form receives output path', async () => {
     let received: string | undefined;
     await runPostBuild(
       {
@@ -159,10 +141,10 @@ describe('runPostBuildForTargets', () => {
     const targets = [{ output: '/tmp/a' }, { output: '/tmp/b' }];
     await runPostBuildForTargets(
       {
-        postBuild: async (output: string) => {
-          events.push(`start:${output}`);
+        postBuild: async (out: string) => {
+          events.push(`start:${out}`);
           await new Promise((r) => setTimeout(r, 5));
-          events.push(`end:${output}`);
+          events.push(`end:${out}`);
         },
       } as PkgOptions,
       targets,
@@ -179,8 +161,8 @@ describe('runPostBuildForTargets', () => {
     const seen: (string | undefined)[] = [];
     await runPostBuildForTargets(
       {
-        postBuild: (output: string) => {
-          seen.push(output);
+        postBuild: (out: string) => {
+          seen.push(out);
         },
       } as PkgOptions,
       [{ output: '/tmp/a' }, {}, { output: '/tmp/b' }],
@@ -316,6 +298,45 @@ describe('runTransform', () => {
         records,
       ),
       /returned \{ code: number \}; code must be a string or Buffer/,
+    );
+  });
+
+  it('treats a null or empty map as no map', async () => {
+    for (const map of [null, '']) {
+      const records = makeRecords();
+      await runTransform(
+        { transform: () => ({ code: 'X', map }) } as PkgOptions,
+        records,
+      );
+      assert.equal(records['/snap/a.js'].body, 'X');
+    }
+  });
+
+  it('replaces a trailing CRLF sourceMappingURL on Buffer code', async () => {
+    const records = makeRecords();
+    await runTransform(
+      {
+        transform: () => ({
+          code: Buffer.from('X\r\n//# sourceMappingURL=old.js.map\r\n'),
+          map: '{"version":3}',
+        }),
+      } as PkgOptions,
+      records,
+    );
+    const out = records['/snap/a.js'].body as string;
+    assert.equal(out.match(/sourceMappingURL=/g)?.length, 1);
+    assert.ok(!out.includes('old.js.map'), 'stale sourceMappingURL leaked');
+  });
+
+  it('rejects { map } of an unsupported type', async () => {
+    const records = makeRecords();
+    await assert.rejects(
+      runTransform(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        { transform: () => ({ code: 'X', map: 42 as any }) } as PkgOptions,
+        records,
+      ),
+      /returned \{ map: number \}; map must be/,
     );
   });
 

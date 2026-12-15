@@ -23,7 +23,8 @@ const target = process.argv[2] || 'host';
 const ext = process.platform === 'win32' ? '.exe' : '';
 const output = `test-46-hooks-out${ext}`;
 const preMarker = path.resolve(__dirname, 'pre-marker.txt');
-const newcomers = [output, 'pre-marker.txt'];
+const failOutput = `test-46-hooks-fail${ext}`;
+const newcomers = [output, failOutput, 'pre-marker.txt'];
 
 const before = utils.filesBefore(newcomers);
 
@@ -52,7 +53,6 @@ let transformedFiles = [];
     },
     transform: (file, contents) => {
       transformedFiles.push(file);
-      // contents is always a Buffer; toString() decodes it as UTF-8.
       const text = contents.toString();
       if (text.includes('PKG_HOOKS_MARKER')) {
         return text.replace(/PKG_HOOKS_MARKER/g, 'PKG_HOOKS_MUTATED');
@@ -92,6 +92,24 @@ let transformedFiles = [];
     !stdout.includes('PKG_HOOKS_MARKER'),
     'original marker leaked through transform; stdout=' + stdout,
   );
+
+  // 5) a throwing postBuild rejects exec() and still shuts the fabricator
+  // down: a leaked child would keep the event loop alive past the watchdog.
+  await assert.rejects(
+    pkg.exec({
+      input: path.resolve(__dirname, 'index.js'),
+      targets: [target],
+      output: path.resolve(__dirname, failOutput),
+      postBuild: () => {
+        throw new Error('PKG_POSTBUILD_BOOM');
+      },
+    }),
+    /PKG_POSTBUILD_BOOM/,
+  );
+  setTimeout(() => {
+    console.error('fabricator child leaked after a failed exec()');
+    process.exit(1);
+  }, 30000).unref();
 
   utils.filesAfter(before, newcomers);
 })().catch((err) => {

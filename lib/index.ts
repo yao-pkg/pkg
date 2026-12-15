@@ -226,8 +226,6 @@ export async function exec(
       });
     } else {
       // Simple SEA mode — plain .js file without package.json.
-      // No walker → no per-file archive, so the transform hook has no records
-      // to act on; warn rather than ignore it silently.
       if (pkg.transform !== undefined) {
         log.warn(
           'transform hook is ignored in simple SEA mode (no package.json / walker). ' +
@@ -235,7 +233,7 @@ export async function exec(
             'SEA pipeline, which supports transform.',
         );
       }
-      // No walker → nothing to compress here.
+      // No walker → no per-file archive → nothing to compress here.
       if (flags.compress !== CompressType.None) {
         throw wasReported(
           'Simple SEA mode (--sea without a package.json) does not support --compress. ' +
@@ -333,11 +331,7 @@ export async function exec(
 
   log.debug('Targets:', JSON.stringify(targets, null, 2));
 
-  // Wrap the produce loop so the fabricator child processes are always torn
-  // down — a producer failure or a throwing postBuild hook must not leak
-  // them on the programmatic API path (the CLI exits regardless). Note:
-  // already-written binaries from earlier targets are intentionally left in
-  // place; pkg does not roll them back on a later-target failure.
+  // A failing producer or postBuild must not leak fabricator children from exec().
   try {
     for (const target of targets) {
       if (target.output && existsSync(target.output)) {

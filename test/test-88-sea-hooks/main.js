@@ -22,6 +22,8 @@ assert(__dirname === process.cwd());
 const es5 = path.resolve(__dirname, '../../lib-es5/index.js');
 assert(fs.existsSync(es5), 'Run `yarn build` first!');
 const pkg = require(es5);
+// Same log singleton lib-es5 uses, so the simple-SEA warning can be spied on.
+const { log } = require('@yao-pkg/pkg-fetch/lib-es5/log');
 
 const testName = 'test-88-sea-hooks';
 const newcomers = utils.seaHostOutputs(testName);
@@ -72,11 +74,18 @@ const transform = (file, contents) => {
   utils.filesAfter(before, newcomers, { tolerateWindowsEbusy: true });
 
   // --- Simple SEA (standalone .js, no package.json) ---
-  // The simple pipeline has no walker output, so transform must be a no-op
-  // while postBuild still fires. Guards the sea() path's documented contract.
+  // No walker output, so transform is a warned no-op; postBuild still fires.
   const simpleName = 'test-88-sea-simple';
-  const simpleOutputs = utils.seaHostOutputs(simpleName);
+  // Host binary only, on every platform: the only one the test runs.
+  const simpleOutputs = utils.seaHostOutputs(simpleName).slice(0, 1);
   const simpleBefore = utils.filesBefore(simpleOutputs);
+
+  const warnings = [];
+  const origWarn = log.warn;
+  log.warn = (...args) => {
+    warnings.push(args.join(' '));
+    return origWarn.apply(log, args);
+  };
 
   const simpleTransformSaw = [];
   let simplePostFired = 0;
@@ -93,14 +102,14 @@ const transform = (file, contents) => {
     },
   };
 
-  if (simpleOutputs.length === 1) {
+  try {
     await pkg.exec({
       ...simpleBase,
       targets: ['host'],
       output: path.resolve(__dirname, simpleOutputs[0]),
     });
-  } else {
-    await pkg.exec(simpleBase);
+  } finally {
+    log.warn = origWarn;
   }
 
   // 3) transform never ran (no walker records in simple SEA)...
@@ -111,8 +120,13 @@ const transform = (file, contents) => {
   );
   // 4) ...so the binary still prints the original, un-mutated marker...
   utils.assertSeaOutput(simpleName, 'PKG_SIMPLE_MARKER\n');
-  // 5) ...and postBuild still fired.
+  // 5) ...postBuild still fired...
   assert.ok(simplePostFired >= 1, 'postBuild did not fire in simple SEA');
+  // 6) ...and the user was told transform is ignored.
+  assert.ok(
+    warnings.some((w) => w.includes('transform hook is ignored')),
+    'no simple-SEA transform warning; got: ' + warnings.join(' | '),
+  );
 
   utils.filesAfter(simpleBefore, simpleOutputs, { tolerateWindowsEbusy: true });
 })().catch((err) => {

@@ -375,17 +375,6 @@ function validateShellOrFnHook(label: string, key: string, v: unknown): void {
 }
 
 /**
- * Validate a function-only hook value (`transform`). Shared by the
- * programmatic and config-file validators, mirroring `validateShellOrFnHook`
- * so the message stays consistent with the config source.
- */
-function validateFnHook(label: string, key: string, v: unknown): void {
-  if (typeof v !== 'function') {
-    throw wasReported(`${label} "${key}" must be a function`);
-  }
-}
-
-/**
  * Parse a programmatic `exec()` options object into a `ParsedInput`. Validates
  * each flag's type at the boundary — wrong types throw immediately instead of
  * being silently dropped.
@@ -436,7 +425,9 @@ function parseOptionsInput(options: PkgExecOptions): ParsedInput {
     apiPkg.postBuild = options.postBuild;
   }
   if (options.transform !== undefined) {
-    validateFnHook('exec() option', 'transform', options.transform);
+    if (typeof options.transform !== 'function') {
+      throw wasReported(`exec() option "transform" must be a function`);
+    }
     apiPkg.transform = options.transform;
   }
 
@@ -528,8 +519,8 @@ export function validatePkgConfig(cfg: unknown): void {
       validateShellOrFnHook('pkg config:', key, rec[key]);
     }
   }
-  if (rec.transform !== undefined) {
-    validateFnHook('pkg config:', 'transform', rec.transform);
+  if (rec.transform !== undefined && typeof rec.transform !== 'function') {
+    throw wasReported(`pkg config: "transform" must be a function`);
   }
 }
 

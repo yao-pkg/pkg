@@ -5,13 +5,8 @@ import { log, wasReported } from './log';
 import { STORE_BLOB, STORE_CONTENT } from './common';
 import type { FileRecords, PkgOptions, TransformResult } from './types';
 
-/**
- * Append (or replace) an inline `sourceMappingURL` data-URL comment so the
- * map travels inside the single VFS entry. `code` is decoded as UTF-8 text —
- * source maps only make sense for textual source. Any existing trailing
- * sourceMappingURL the transform already emitted is stripped first to avoid
- * a duplicate.
- */
+// Inline the map so it travels inside the single VFS entry; a trailing
+// sourceMappingURL the transform already emitted is replaced, not duplicated.
 function inlineSourceMap(code: string | Buffer, map: string | object): string {
   const text = Buffer.isBuffer(code) ? code.toString('utf8') : code;
   const json = typeof map === 'string' ? map : JSON.stringify(map);
@@ -20,11 +15,8 @@ function inlineSourceMap(code: string | Buffer, map: string | object): string {
   return `${stripped}\n//# sourceMappingURL=data:application/json;charset=utf-8;base64,${b64}\n`;
 }
 
-/** Narrow a transform return value to the `{ code, map }` object form. */
 function isTransformResult(v: unknown): v is TransformResult {
-  return (
-    typeof v === 'object' && v !== null && !Buffer.isBuffer(v) && 'code' in v
-  );
+  return typeof v === 'object' && v !== null && 'code' in v;
 }
 
 /**
@@ -184,17 +176,18 @@ export async function runTransform(
             `code must be a string or Buffer`,
         );
       }
-      if (
-        map !== undefined &&
-        typeof map !== 'string' &&
-        typeof map !== 'object'
-      ) {
+      // Babel returns `map: null` and esbuild `map: ''` when maps are off.
+      if (map == null || map === '') {
+        record.body = code;
+        continue;
+      }
+      if (typeof map !== 'string' && typeof map !== 'object') {
         throw wasReported(
           `transform hook for "${record.file}" returned { map: ${typeof map} }; ` +
-            `map must be a string, object, or undefined`,
+            `map must be a string, object, null, or undefined`,
         );
       }
-      record.body = map !== undefined ? inlineSourceMap(code, map) : code;
+      record.body = inlineSourceMap(code, map);
       continue;
     }
     throw wasReported(
