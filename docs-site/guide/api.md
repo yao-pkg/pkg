@@ -213,11 +213,15 @@ await exec({
 To preserve a source map, return `{ code, map }` — `pkg` inlines the map as a
 `//# sourceMappingURL=data:...` comment appended to `code` (a single VFS entry,
 no sibling `.map` file). A `null` or empty `map` is treated as no map. Inline
-maps are read by Node's `--enable-source-maps` and only apply to files shipped
-**as source**: always in SEA mode, and in the traditional pipeline only for
-files marked `public` / `publicPackages` (everything else becomes bytecode).
-A map that carries `sourcesContent` embeds your original, un-minified source in
-the binary, so drop that field if the transform is meant to obfuscate:
+maps are read by Node's `--enable-source-maps` and only apply to files loaded
+**as plain source**: always in SEA mode; in the traditional pipeline only with
+`bytecode: false`, which in turn requires the files to be `public` /
+`publicPackages`. With bytecode on, the map is embedded but ignored.
+
+The map ships inside the binary as-is. `sourcesContent` embeds your original,
+un-minified source (drop it if the transform is meant to obfuscate), and
+absolute paths in `sources` / `sourceRoot` expose the build machine's layout,
+so pass your tool a relative file name:
 
 ```js
 transform: async (file, contents) => {
@@ -236,7 +240,7 @@ The transform sees the **exact** set of files `pkg` is embedding (walker output,
 - `transform` receives **every** embedded file — JS, JSON, assets, native `.node` addons, anything the walker collected. Filter by `path.extname(file)` (or your matcher of choice) before rewriting; returning a string for binary content will corrupt it.
 - In simple SEA mode (`--sea` without a `package.json`), `transform` is a no-op — there's no walker output to apply per-file rewrites to — and `pkg` logs a warning if one is configured. `preBuild` and `postBuild` still run.
 - In enhanced SEA mode, all targets are baked in parallel and `postBuild` only fires once **all** binaries are baked (then runs sequentially per target). The traditional pipeline produces targets serially, so `postBuild` for each target fires before the next one starts. Both modes call `postBuild` exactly once per produced binary; only the relative timing differs.
-- A `postBuild` (or `producer`) failure aborts the build, but binaries already written for earlier targets are **not** rolled back — they remain on disk.
+- A packaging or `postBuild` failure aborts the build, but binaries already written for earlier targets are **not** rolled back — they remain on disk.
 
 ## See also
 

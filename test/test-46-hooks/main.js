@@ -23,6 +23,7 @@ const target = process.argv[2] || 'host';
 const ext = process.platform === 'win32' ? '.exe' : '';
 const output = `test-46-hooks-out${ext}`;
 const preMarker = path.resolve(__dirname, 'pre-marker.txt');
+const LEAK_WATCHDOG_MS = 30000;
 const failOutput = `test-46-hooks-fail${ext}`;
 const newcomers = [output, failOutput, 'pre-marker.txt'];
 
@@ -109,7 +110,7 @@ let transformedFiles = [];
   setTimeout(() => {
     console.error('fabricator child leaked after a failed exec()');
     process.exit(1);
-  }, 30000).unref();
+  }, LEAK_WATCHDOG_MS).unref();
 
   utils.filesAfter(before, newcomers);
 })().catch((err) => {

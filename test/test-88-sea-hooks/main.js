@@ -22,8 +22,7 @@ assert(__dirname === process.cwd());
 const es5 = path.resolve(__dirname, '../../lib-es5/index.js');
 assert(fs.existsSync(es5), 'Run `yarn build` first!');
 const pkg = require(es5);
-// Same log singleton lib-es5 uses, so the simple-SEA warning can be spied on.
-const { log } = require('@yao-pkg/pkg-fetch/lib-es5/log');
+const { log } = require('../../lib-es5/log.js');
 
 const testName = 'test-88-sea-hooks';
 const newcomers = utils.seaHostOutputs(testName);

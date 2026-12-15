@@ -141,7 +141,7 @@ export type SeaOptions = {
   seaConfig?: SeaConfig;
   signature?: boolean;
   targets: (NodeTarget & Partial<Target>)[];
-  /** Resolved pkg config, passed in rather than read from the options singleton. */
+  /** Resolved pkg config for this build (hooks read it from here). */
   pkg: PkgOptions;
 } & GetNodejsExecutableOptions;
 

@@ -59,20 +59,15 @@ export type PreBuildHook = () => void | Promise<void>;
 export type PostBuildHook = (output: string) => void | Promise<void>;
 
 /**
- * Object form of a {@link TransformHook} return value, carrying transformed
- * code plus an optional source map. When `map` is present it is embedded as
- * an inline `//# sourceMappingURL=data:...` comment appended to `code`, so a
- * single VFS entry remains (no sibling `.map` file). Inline maps are picked
- * up by Node's `--enable-source-maps` and only apply to files shipped as
- * source: always in SEA mode, and in the traditional pipeline only for
- * `public` / `publicPackages` files (others become bytecode). A map with
- * `sourcesContent` embeds the original source in the binary.
+ * Object form of a {@link TransformHook} return value. `map` is inlined into
+ * `code` as a `//# sourceMappingURL=data:...` comment. When it takes effect
+ * and what it leaks into the binary: see "Build hooks → transform" in the
+ * API docs.
  */
 export interface TransformResult {
   /** Replacement file contents. */
   code: string | Buffer;
-  /** Source map (JSON string or object) to inline into `code`. `null` or
-   * `''` (what Babel / esbuild return with maps off) means no map. */
+  /** Source map (JSON string or object); `null` or `''` means no map. */
   map?: string | object | null;
 }
 
@@ -265,7 +260,7 @@ export interface SeaEnhancedOptions {
   params: WalkerParams;
   addition?: string;
   doCompress?: CompressType;
-  /** Resolved pkg config, passed in rather than read from the options singleton. */
+  /** Resolved pkg config for this build (hooks read it from here). */
   pkg: PkgOptions;
 }
 

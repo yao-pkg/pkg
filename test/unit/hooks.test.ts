@@ -340,6 +340,18 @@ describe('runTransform', () => {
     );
   });
 
+  it('rejects an object without code', async () => {
+    const records = makeRecords();
+    await assert.rejects(
+      runTransform(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        { transform: () => ({ map: { version: 3 } }) as any } as PkgOptions,
+        records,
+      ),
+      /returned object; expected string, Buffer, \{ code, map \}, or undefined/,
+    );
+  });
+
   it('replaces body when transform returns a Buffer', async () => {
     const records = makeRecords();
     await runTransform(
