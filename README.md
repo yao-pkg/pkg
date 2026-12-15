@@ -22,7 +22,7 @@
 
 <p align="center">
   <sub>Sponsored by</sub><br />
-  <a href="https://dotenvx.com"><img src="https://dotenvx.com/logo.png" alt="dotenvx" width="100" height="100" /></a>
+  <a href="https://www.cybus.io"><img src="docs-site/public/sponsors/cybus.svg" alt="Cybus" width="200" /></a>
 </p>
 
 ---
@@ -60,6 +60,10 @@ Everything lives on the docs site:
 ## About this fork
 
 This is **`yao-pkg/pkg`** — the actively maintained fork of the archived [`vercel/pkg`](https://github.com/vercel/pkg). New releases ship as [`@yao-pkg/pkg`](https://www.npmjs.com/package/@yao-pkg/pkg).
+
+## Past sponsors
+
+Thanks to [dotenvx](https://dotenvx.com) for sponsoring this project in the past.
 
 ## License
 
