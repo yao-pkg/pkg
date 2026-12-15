@@ -27,13 +27,13 @@ import {
   NodeArch,
   NODE_OSES,
   NODE_ARCHS,
+  PkgOptions,
 } from './types';
 import { patchMachOExecutable, signMachOExecutable } from './mach-o';
 import walk from './walker';
 import refine from './refiner';
 import { generateSeaAssets } from './sea-assets';
 import { runPostBuildForTargets, runTransform } from './hooks';
-import pkgOptions from './options';
 import { inject as postjectInject } from 'postject';
 import { system } from '@yao-pkg/pkg-fetch';
 
@@ -141,6 +141,9 @@ export type SeaOptions = {
   seaConfig?: SeaConfig;
   signature?: boolean;
   targets: (NodeTarget & Partial<Target>)[];
+  /** Resolved pkg config — threaded explicitly to run the right postBuild
+   * hook without relying on the process-wide options singleton. */
+  pkg: PkgOptions;
 } & GetNodejsExecutableOptions;
 
 const defaultSeaConfig: SeaConfig = {
@@ -821,9 +824,9 @@ export async function seaEnhanced(
     symLinks,
   } = refine(walkResult.records, walkResult.entrypoint, walkResult.symLinks);
 
-  // Resolved pkg config — captured once and reused for both transform
+  // Resolved pkg config — threaded via opts and reused for both transform
   // (before asset generation) and postBuild (after baking, below).
-  const pkg = pkgOptions.get();
+  const { pkg } = opts;
 
   // Apply user transform hook before assets are generated, so any
   // minification/obfuscation flows into the SEA archive bytes.
@@ -976,5 +979,5 @@ export default async function sea(entryPoint: string, opts: SeaOptions) {
   // Simple SEA mode supports postBuild but not transform — there's no
   // walker output to apply per-file rewrites to. preBuild already ran in
   // index.ts before this function was called.
-  await runPostBuildForTargets(pkgOptions.get(), opts.targets);
+  await runPostBuildForTargets(opts.pkg, opts.targets);
 }

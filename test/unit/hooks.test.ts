@@ -81,6 +81,24 @@ describe('runPreBuild', () => {
       /preBuild hook failed.*exit code 7/,
     );
   });
+
+  it(
+    'shell form: a signal-killed child surfaces as a failure',
+    { skip: process.platform === 'win32' },
+    async () => {
+      // With `shell: true` the shell absorbs a grandchild's signal into exit
+      // code 128+signal (143 for SIGTERM) rather than re-raising it, so the
+      // exit-code arm fires here. The dedicated `signal` arm of the handler
+      // is only reachable when the shell *itself* is signalled (e.g. an
+      // external kill) and isn't deterministically triggerable from here.
+      await assert.rejects(
+        runPreBuild({
+          preBuild: `node -e "process.kill(process.pid, 'SIGTERM')"`,
+        } as PkgOptions),
+        /preBuild hook failed \(exit code 143\)/,
+      );
+    },
+  );
 });
 
 describe('runPostBuild', () => {
@@ -88,7 +106,7 @@ describe('runPostBuild', () => {
     await runPostBuild({} as PkgOptions, '/tmp/bin');
   });
 
-  it('function form receives output path', async () => {
+  it('function form receives the output path', async () => {
     let received: string | undefined;
     await runPostBuild(
       {
@@ -101,17 +119,28 @@ describe('runPostBuild', () => {
     assert.equal(received, '/tmp/my-bin');
   });
 
-  it('shell form sees PKG_OUTPUT env', async () => {
-    // Smoke test using a portable shell-ism that succeeds only when
-    // PKG_OUTPUT is set. printenv emits the value or returns 1 on miss.
+  it('shell form sees PKG_OUTPUT env with the exact path', async () => {
+    // Asserts the *value*, not just presence, so a hook passed the wrong
+    // path (or a constant) would fail. The shell exits non-zero on mismatch,
+    // which makes runPostBuild reject.
     await runPostBuild(
       {
         postBuild:
           process.platform === 'win32'
-            ? 'if "%PKG_OUTPUT%"=="" (exit 1)'
-            : 'test -n "$PKG_OUTPUT"',
+            ? 'if not "%PKG_OUTPUT%"=="/tmp/seen" (exit 1)'
+            : '[ "$PKG_OUTPUT" = "/tmp/seen" ]',
       } as PkgOptions,
       '/tmp/seen',
+    );
+  });
+
+  it('shell form reports the postBuild hook name on failure', async () => {
+    await assert.rejects(
+      runPostBuild(
+        { postBuild: 'node -e "process.exit(3)"' } as PkgOptions,
+        '/tmp/bin',
+      ),
+      /postBuild hook failed.*exit code 3/,
     );
   });
 });
@@ -130,10 +159,10 @@ describe('runPostBuildForTargets', () => {
     const targets = [{ output: '/tmp/a' }, { output: '/tmp/b' }];
     await runPostBuildForTargets(
       {
-        postBuild: async (out: string) => {
-          events.push(`start:${out}`);
+        postBuild: async (output: string) => {
+          events.push(`start:${output}`);
           await new Promise((r) => setTimeout(r, 5));
-          events.push(`end:${out}`);
+          events.push(`end:${output}`);
         },
       } as PkgOptions,
       targets,
@@ -150,8 +179,8 @@ describe('runPostBuildForTargets', () => {
     const seen: (string | undefined)[] = [];
     await runPostBuildForTargets(
       {
-        postBuild: (out: string) => {
-          seen.push(out);
+        postBuild: (output: string) => {
+          seen.push(output);
         },
       } as PkgOptions,
       [{ output: '/tmp/a' }, {}, { output: '/tmp/b' }],
@@ -213,6 +242,81 @@ describe('runTransform', () => {
     );
     assert.equal(records['/snap/a.js'].body, 'ORIGINAL');
     assert.equal(records['/snap/b.json'].body, '{"K":1}');
+  });
+
+  it('always hands the hook a Buffer, even for string bodies', async () => {
+    const records = makeRecords();
+    const types: string[] = [];
+    await runTransform(
+      {
+        transform: (_file, contents) => {
+          types.push(Buffer.isBuffer(contents) ? 'buffer' : typeof contents);
+        },
+      } as PkgOptions,
+      records,
+    );
+    // a.js starts as a Buffer, b.json starts as a string — both arrive as Buffer.
+    assert.deepEqual(types.sort(), ['buffer', 'buffer']);
+  });
+
+  it('inlines a source map when transform returns { code, map }', async () => {
+    const records = makeRecords();
+    await runTransform(
+      {
+        transform: () => ({
+          code: 'console.log(1)',
+          map: { version: 3, sources: ['a.js'], mappings: 'AAAA' },
+        }),
+      } as PkgOptions,
+      records,
+    );
+    const out = records['/snap/a.js'].body as string;
+    assert.match(
+      out,
+      /^console\.log\(1\)\n\/\/# sourceMappingURL=data:application\/json;charset=utf-8;base64,/,
+    );
+    // The inlined map round-trips back to the original object.
+    const b64 = out.split('base64,')[1].trim();
+    const decoded = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
+    assert.equal(decoded.version, 3);
+    assert.equal(decoded.mappings, 'AAAA');
+  });
+
+  it('accepts a string map and replaces an existing sourceMappingURL', async () => {
+    const records = makeRecords();
+    await runTransform(
+      {
+        transform: () => ({
+          code: 'X\n//# sourceMappingURL=old.js.map',
+          map: '{"version":3}',
+        }),
+      } as PkgOptions,
+      records,
+    );
+    const out = records['/snap/a.js'].body as string;
+    assert.ok(!out.includes('old.js.map'), 'stale sourceMappingURL leaked');
+    assert.match(out, /sourceMappingURL=data:application\/json/);
+  });
+
+  it('uses code as-is when { code } carries no map', async () => {
+    const records = makeRecords();
+    await runTransform(
+      { transform: () => ({ code: 'just-code' }) } as PkgOptions,
+      records,
+    );
+    assert.equal(records['/snap/a.js'].body, 'just-code');
+  });
+
+  it('rejects { code } of a non-string/non-Buffer type', async () => {
+    const records = makeRecords();
+    await assert.rejects(
+      runTransform(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        { transform: () => ({ code: 42 as any }) } as PkgOptions,
+        records,
+      ),
+      /returned \{ code: number \}; code must be a string or Buffer/,
+    );
   });
 
   it('replaces body when transform returns a Buffer', async () => {

@@ -70,6 +70,51 @@ const transform = (file, contents) => {
   utils.assertSeaOutput(testName, 'PKG_SEA_HOOK_MUTATED\n');
 
   utils.filesAfter(before, newcomers, { tolerateWindowsEbusy: true });
+
+  // --- Simple SEA (standalone .js, no package.json) ---
+  // The simple pipeline has no walker output, so transform must be a no-op
+  // while postBuild still fires. Guards the sea() path's documented contract.
+  const simpleName = 'test-88-sea-simple';
+  const simpleOutputs = utils.seaHostOutputs(simpleName);
+  const simpleBefore = utils.filesBefore(simpleOutputs);
+
+  const simpleTransformSaw = [];
+  let simplePostFired = 0;
+  const simpleBase = {
+    input: path.resolve(__dirname, 'simple.js'),
+    sea: true,
+    // Would mutate the marker *if it ran* — it must not in simple SEA.
+    transform: (file, contents) => {
+      simpleTransformSaw.push(file);
+      return contents.toString().replace(/PKG_SIMPLE_MARKER/g, 'MUTATED');
+    },
+    postBuild: () => {
+      simplePostFired++;
+    },
+  };
+
+  if (simpleOutputs.length === 1) {
+    await pkg.exec({
+      ...simpleBase,
+      targets: ['host'],
+      output: path.resolve(__dirname, simpleOutputs[0]),
+    });
+  } else {
+    await pkg.exec(simpleBase);
+  }
+
+  // 3) transform never ran (no walker records in simple SEA)...
+  assert.equal(
+    simpleTransformSaw.length,
+    0,
+    'transform ran in simple SEA: ' + simpleTransformSaw.join(','),
+  );
+  // 4) ...so the binary still prints the original, un-mutated marker...
+  utils.assertSeaOutput(simpleName, 'PKG_SIMPLE_MARKER\n');
+  // 5) ...and postBuild still fired.
+  assert.ok(simplePostFired >= 1, 'postBuild did not fire in simple SEA');
+
+  utils.filesAfter(simpleBefore, simpleOutputs, { tolerateWindowsEbusy: true });
 })().catch((err) => {
   console.error(err.stack || err.message);
   process.exit(1);

@@ -52,6 +52,7 @@ let transformedFiles = [];
     },
     transform: (file, contents) => {
       transformedFiles.push(file);
+      // contents is always a Buffer; toString() decodes it as UTF-8.
       const text = contents.toString();
       if (text.includes('PKG_HOOKS_MARKER')) {
         return text.replace(/PKG_HOOKS_MARKER/g, 'PKG_HOOKS_MUTATED');

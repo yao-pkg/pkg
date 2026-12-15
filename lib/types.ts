@@ -59,24 +59,42 @@ export type PreBuildHook = () => void | Promise<void>;
 export type PostBuildHook = (output: string) => void | Promise<void>;
 
 /**
+ * Object form of a {@link TransformHook} return value, carrying transformed
+ * code plus an optional source map. When `map` is present it is embedded as
+ * an inline `//# sourceMappingURL=data:...` comment appended to `code`, so a
+ * single VFS entry remains (no sibling `.map` file). Inline maps are picked
+ * up by Node's `--enable-source-maps`; they only apply to files shipped as
+ * source — bytecode (the default) strips source, so combine with
+ * `bytecode:false` / `fallbackToSource` for maps to take effect.
+ */
+export interface TransformResult {
+  /** Replacement file contents. */
+  code: string | Buffer;
+  /** Source map (JSON string or object) to inline into `code`. */
+  map?: string | object;
+}
+
+/**
  * Per-file transform applied after the walker collects files and after
  * refinement, but before bytecode compilation and compression. Use for
  * minification, obfuscation, or any other content rewrite.
  *
- * Receives the absolute on-disk file path and the current contents (a
- * Buffer when loaded from disk, a string when an earlier step rewrote it).
- * Return the replacement bytes/string to apply, or `undefined`/`void` to
- * leave the file unchanged.
+ * Receives the absolute on-disk file path and the current contents (always
+ * a Buffer — normalized regardless of whether an earlier step rewrote the
+ * file in memory, so the input type is stable). Return the replacement
+ * bytes/string, a {@link TransformResult} (`{ code, map }`) to also attach a
+ * source map, or `undefined`/`void` to leave the file unchanged.
  */
 export type TransformHook = (
-  filePath: string,
-  contents: Buffer | string,
+  file: string,
+  contents: Buffer,
 ) =>
   | string
   | Buffer
+  | TransformResult
   | void
   | undefined
-  | Promise<string | Buffer | void | undefined>;
+  | Promise<string | Buffer | TransformResult | void | undefined>;
 
 /**
  * Build-shaping fields shared verbatim between the config-file shape
@@ -127,8 +145,9 @@ export interface PkgBaseOptions {
    * Per-file content transform applied after walking and refinement, before
    * bytecode and compression. Function-only — shell-string transforms are
    * not supported because piping every file through a child process would
-   * be prohibitively slow. Receives `(filePath, contents)` and returns the
-   * replacement (or void to keep).
+   * be prohibitively slow. Receives `(file, contents)` (contents is always a
+   * Buffer) and returns the replacement bytes/string, a `{ code, map }`
+   * object to also inline a source map, or void to keep the file unchanged.
    */
   transform?: TransformHook;
 }
@@ -246,6 +265,12 @@ export interface SeaEnhancedOptions {
   params: WalkerParams;
   addition?: string;
   doCompress?: CompressType;
+  /**
+   * Resolved pkg config for this build, threaded explicitly so the SEA
+   * pipeline runs the right `transform`/`postBuild` hooks even when multiple
+   * `exec()` calls share the process-wide options singleton concurrently.
+   */
+  pkg: PkgOptions;
 }
 
 export type SymLinks = Record<string, string>;

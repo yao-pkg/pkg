@@ -20,6 +20,10 @@ import {
   PkgBaseOptions,
   PkgExecOptions,
   PkgCompressType,
+  PreBuildHook,
+  PostBuildHook,
+  TransformHook,
+  TransformResult,
 } from './types';
 import { CompressType } from './compress_type';
 import { signMachOExecutable } from './mach-o';
@@ -32,7 +36,15 @@ import {
   stringifyTarget,
 } from './config';
 
-export type { PkgBaseOptions, PkgExecOptions, PkgCompressType };
+export type {
+  PkgBaseOptions,
+  PkgExecOptions,
+  PkgCompressType,
+  PreBuildHook,
+  PostBuildHook,
+  TransformHook,
+  TransformResult,
+};
 
 const { version } = JSON.parse(
   readFileSync(path.join(__dirname, '../package.json'), 'utf-8'),
@@ -210,10 +222,20 @@ export async function exec(
         params: { ...params, seaMode: true },
         addition: isConfiguration(input) ? input : undefined,
         doCompress: flags.compress,
+        pkg,
       });
     } else {
       // Simple SEA mode — plain .js file without package.json.
-      // No walker → no per-file archive → nothing to compress here.
+      // No walker → no per-file archive, so the transform hook has no records
+      // to act on; warn rather than ignore it silently.
+      if (pkg.transform !== undefined) {
+        log.warn(
+          'transform hook is ignored in simple SEA mode (no package.json / walker). ' +
+            'Add a package.json with a "pkg" / "bin" entry to use the enhanced ' +
+            'SEA pipeline, which supports transform.',
+        );
+      }
+      // No walker → nothing to compress here.
       if (flags.compress !== CompressType.None) {
         throw wasReported(
           'Simple SEA mode (--sea without a package.json) does not support --compress. ' +
@@ -224,6 +246,7 @@ export async function exec(
       await sea(inputFin, {
         targets,
         signature: flags.signature,
+        pkg,
       });
     }
     return;
@@ -310,39 +333,46 @@ export async function exec(
 
   log.debug('Targets:', JSON.stringify(targets, null, 2));
 
-  for (const target of targets) {
-    if (target.output && existsSync(target.output)) {
-      if ((await stat(target.output)).isFile()) {
-        await rm(target.output, { recursive: true, force: true });
-      } else {
-        throw wasReported('Refusing to overwrite non-file output', [
-          target.output,
-        ]);
+  // Wrap the produce loop so the fabricator child processes are always torn
+  // down — a producer failure or a throwing postBuild hook must not leak
+  // them on the programmatic API path (the CLI exits regardless). Note:
+  // already-written binaries from earlier targets are intentionally left in
+  // place; pkg does not roll them back on a later-target failure.
+  try {
+    for (const target of targets) {
+      if (target.output && existsSync(target.output)) {
+        if ((await stat(target.output)).isFile()) {
+          await rm(target.output, { recursive: true, force: true });
+        } else {
+          throw wasReported('Refusing to overwrite non-file output', [
+            target.output,
+          ]);
+        }
+      } else if (target.output) {
+        await mkdir(path.dirname(target.output), { recursive: true });
       }
-    } else if (target.output) {
-      await mkdir(path.dirname(target.output), { recursive: true });
-    }
 
-    await producer({
-      backpack,
-      bakes,
-      slash: target.platform === 'win' ? '\\' : '/',
-      target: target as Target,
-      symLinks,
-      doCompress: flags.compress,
-      nativeBuild,
-      fallbackToSource: flags.fallbackToSource,
-    });
+      await producer({
+        backpack,
+        bakes,
+        slash: target.platform === 'win' ? '\\' : '/',
+        target: target as Target,
+        symLinks,
+        doCompress: flags.compress,
+        nativeBuild,
+        fallbackToSource: flags.fallbackToSource,
+      });
 
-    if (target.platform !== 'win' && target.output) {
-      await signMacOSIfNeeded(target.output, target, flags.signature);
-      await plusx(target.output);
-    }
+      if (target.platform !== 'win' && target.output) {
+        await signMacOSIfNeeded(target.output, target, flags.signature);
+        await plusx(target.output);
+      }
 
-    if (target.output) {
-      await runPostBuild(pkg, target.output);
+      if (target.output) {
+        await runPostBuild(pkg, target.output);
+      }
     }
+  } finally {
+    shutdown();
   }
-
-  shutdown();
 }

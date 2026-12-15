@@ -3,10 +3,32 @@ import { readFile } from 'fs/promises';
 
 import { log, wasReported } from './log';
 import { STORE_BLOB, STORE_CONTENT } from './common';
-import type { FileRecords, PkgOptions } from './types';
+import type { FileRecords, PkgOptions, TransformResult } from './types';
 
 /**
- * Run a shell command synchronously to-completion. stdio is inherited so the
+ * Append (or replace) an inline `sourceMappingURL` data-URL comment so the
+ * map travels inside the single VFS entry. `code` is decoded as UTF-8 text —
+ * source maps only make sense for textual source. Any existing trailing
+ * sourceMappingURL the transform already emitted is stripped first to avoid
+ * a duplicate.
+ */
+function inlineSourceMap(code: string | Buffer, map: string | object): string {
+  const text = Buffer.isBuffer(code) ? code.toString('utf8') : code;
+  const json = typeof map === 'string' ? map : JSON.stringify(map);
+  const b64 = Buffer.from(json, 'utf8').toString('base64');
+  const stripped = text.replace(/\n?\/\/# sourceMappingURL=\S*\s*$/, '');
+  return `${stripped}\n//# sourceMappingURL=data:application/json;charset=utf-8;base64,${b64}\n`;
+}
+
+/** Narrow a transform return value to the `{ code, map }` object form. */
+function isTransformResult(v: unknown): v is TransformResult {
+  return (
+    typeof v === 'object' && v !== null && !Buffer.isBuffer(v) && 'code' in v
+  );
+}
+
+/**
+ * Run a shell command to completion (awaitable). stdio is inherited so the
  * user sees their tool's output live; a non-zero exit (or spawn error) throws
  * a `wasReported` error so `exec()` aborts with the standard pkg error path.
  *
@@ -132,9 +154,13 @@ export async function runTransform(
       }
     }
 
-    let result: string | Buffer | void;
+    // Always hand the hook a Buffer so the input type is stable regardless
+    // of whether an earlier step rewrote the body to a string in memory.
+    const input = Buffer.isBuffer(body) ? body : Buffer.from(body);
+
+    let result: string | Buffer | TransformResult | void;
     try {
-      result = await fn(record.file, body);
+      result = await fn(record.file, input);
     } catch (err) {
       const reason = err instanceof Error ? err.message : String(err);
       throw wasReported(`transform hook threw for "${record.file}": ${reason}`);
@@ -146,12 +172,34 @@ export async function runTransform(
       record.body = body;
       continue;
     }
-    if (typeof result !== 'string' && !Buffer.isBuffer(result)) {
-      throw wasReported(
-        `transform hook for "${record.file}" returned ${typeof result}; ` +
-          `expected string, Buffer, or undefined`,
-      );
+    if (typeof result === 'string' || Buffer.isBuffer(result)) {
+      record.body = result;
+      continue;
     }
-    record.body = result;
+    if (isTransformResult(result)) {
+      const { code, map } = result;
+      if (typeof code !== 'string' && !Buffer.isBuffer(code)) {
+        throw wasReported(
+          `transform hook for "${record.file}" returned { code: ${typeof code} }; ` +
+            `code must be a string or Buffer`,
+        );
+      }
+      if (
+        map !== undefined &&
+        typeof map !== 'string' &&
+        typeof map !== 'object'
+      ) {
+        throw wasReported(
+          `transform hook for "${record.file}" returned { map: ${typeof map} }; ` +
+            `map must be a string, object, or undefined`,
+        );
+      }
+      record.body = map !== undefined ? inlineSourceMap(code, map) : code;
+      continue;
+    }
+    throw wasReported(
+      `transform hook for "${record.file}" returned ${typeof result}; ` +
+        `expected string, Buffer, { code, map }, or undefined`,
+    );
   }
 }
