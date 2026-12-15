@@ -22,7 +22,12 @@
 
 <p align="center">
   <sub>Sponsored by</sub><br />
-  <a href="https://dotenvx.com"><img src="https://dotenvx.com/logo.png" alt="dotenvx" width="100" height="100" /></a>
+  <a href="https://www.cybus.io"><img src="docs-site/public/sponsors/cybus.svg" alt="Cybus" width="200" /></a>
+</p>
+
+<p align="center">
+  <sub>Past sponsors</sub><br />
+  <a href="https://dotenvx.com"><img src="https://dotenvx.com/logo.png" alt="dotenvx" width="50" height="50" /></a>
 </p>
 
 ---
