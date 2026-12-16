@@ -38,7 +38,7 @@
     "resolve": "^1.22.10",
     "resolve.exports": "^2.0.3",
     "stream-meter": "^1.0.4",
-    "tar": "^7.5.7",
+    "tar": "^8.1.8",
     "tinyglobby": "^0.2.11",
     "unzipper": "^0.12.3"
   },
@@ -51,7 +51,6 @@
     "@types/picomatch": "^3.0.1",
     "@types/resolve": "^1.20.2",
     "@types/stream-meter": "^0.0.22",
-    "@types/tar": "^6.1.13",
     "@types/unzipper": "^0.10.10",
     "@typescript-eslint/eslint-plugin": "^8.0.0",
     "@typescript-eslint/parser": "^8.0.0",

@@ -161,7 +161,10 @@ async function downloadFile(url: string, filePath: string): Promise<void> {
 }
 
 /** Extract node executable from the archive */
-async function extract(os: NodeOs, archivePath: string): Promise<string> {
+export async function extract(
+  os: NodeOs,
+  archivePath: string,
+): Promise<string> {
   const nodeDir = basename(archivePath, os === 'win' ? '.zip' : '.tar.gz');
   const archiveDir = dirname(archivePath);
   const nodePath =
