@@ -23,7 +23,8 @@ const target = process.argv[2] || 'host';
 const ext = process.platform === 'win32' ? '.exe' : '';
 const output = `test-46-hooks-out${ext}`;
 const preMarker = path.resolve(__dirname, 'pre-marker.txt');
-const newcomers = [output, 'pre-marker.txt'];
+const failOutput = `test-46-hooks-fail${ext}`;
+const newcomers = [output, failOutput, 'pre-marker.txt'];
 
 const before = utils.filesBefore(newcomers);
 
@@ -90,6 +91,25 @@ let transformedFiles = [];
   assert.ok(
     !stdout.includes('PKG_HOOKS_MARKER'),
     'original marker leaked through transform; stdout=' + stdout,
+  );
+
+  // 5) a throwing postBuild rejects exec() and still shuts the fabricator
+  // down: a leaked child would keep the event loop alive past the watchdog.
+  const LEAK_WATCHDOG_MS = 30000;
+  setTimeout(() => {
+    console.error('fabricator child leaked after a failed exec()');
+    process.exit(1);
+  }, LEAK_WATCHDOG_MS).unref();
+  await assert.rejects(
+    pkg.exec({
+      input: path.resolve(__dirname, 'index.js'),
+      targets: [target],
+      output: path.resolve(__dirname, failOutput),
+      postBuild: () => {
+        throw new Error('PKG_POSTBUILD_BOOM');
+      },
+    }),
+    /PKG_POSTBUILD_BOOM/,
   );
 
   utils.filesAfter(before, newcomers);

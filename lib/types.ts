@@ -59,24 +59,38 @@ export type PreBuildHook = () => void | Promise<void>;
 export type PostBuildHook = (output: string) => void | Promise<void>;
 
 /**
+ * Object form of a {@link TransformHook} return value. `map` is inlined into
+ * `code` as a `//# sourceMappingURL=data:...` comment. When it takes effect
+ * and what it leaks into the binary: see "Build hooks → transform" in the
+ * API docs.
+ */
+export interface TransformResult {
+  /** Replacement file contents. */
+  code: string | Buffer;
+  /** Source map (JSON string, Buffer or object); `null` / `''` = no map. */
+  map?: string | object | null;
+}
+
+/**
  * Per-file transform applied after the walker collects files and after
  * refinement, but before bytecode compilation and compression. Use for
  * minification, obfuscation, or any other content rewrite.
  *
- * Receives the absolute on-disk file path and the current contents (a
- * Buffer when loaded from disk, a string when an earlier step rewrote it).
- * Return the replacement bytes/string to apply, or `undefined`/`void` to
- * leave the file unchanged.
+ * Receives the absolute on-disk file path and the current contents. Return
+ * the replacement bytes/string, a {@link TransformResult} (`{ code, map }`)
+ * to also attach a source map, or `undefined`/`void` to leave the file
+ * unchanged.
  */
 export type TransformHook = (
   filePath: string,
-  contents: Buffer | string,
+  contents: Buffer,
 ) =>
   | string
   | Buffer
+  | TransformResult
   | void
   | undefined
-  | Promise<string | Buffer | void | undefined>;
+  | Promise<string | Buffer | TransformResult | void | undefined>;
 
 /**
  * Build-shaping fields shared verbatim between the config-file shape
@@ -127,8 +141,7 @@ export interface PkgBaseOptions {
    * Per-file content transform applied after walking and refinement, before
    * bytecode and compression. Function-only — shell-string transforms are
    * not supported because piping every file through a child process would
-   * be prohibitively slow. Receives `(filePath, contents)` and returns the
-   * replacement (or void to keep).
+   * be prohibitively slow. See {@link TransformHook} for its contract.
    */
   transform?: TransformHook;
 }
@@ -246,6 +259,8 @@ export interface SeaEnhancedOptions {
   params: WalkerParams;
   addition?: string;
   doCompress?: CompressType;
+  /** Resolved pkg config for this build (hooks read it from here). */
+  pkg: PkgOptions;
 }
 
 export type SymLinks = Record<string, string>;
