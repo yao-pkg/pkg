@@ -67,9 +67,8 @@ jobs:
       # uploaded from the canonical Ubuntu cells in `.github/workflows/test.yml`
       # with `flags: e2e`; Codecov merges the two flags via carryforward (see
       # codecov.yml) so PR reports reflect unit + e2e combined. The `build`
-      # matrix runs `yarn test:unit` on Linux/Windows × Node 22/24 (Linux only
-      # on push to main) to verify platform behavior; this is the single
-      # canonical unit-coverage upload.
+      # matrix runs `yarn test:unit` across its OS × Node cells to verify
+      # platform behavior; this is the single canonical unit-coverage upload.
       - if: needs.changes.outputs.code == 'true'
         run: yarn coverage:unit
       - if: needs.changes.outputs.code == 'true'
@@ -124,7 +123,8 @@ jobs:
     with:
       npm_command: test:host
       should_run: ${{ needs.changes.outputs.code }}
-      # macOS runs one Node version per command; host tests take the oldest.
+      # macOS runs one Node version per command. `test_host / test (22.x,
+      # macos-latest)` is a required check: change the main ruleset with this.
       macos_node: 22.x
 
   test_22:

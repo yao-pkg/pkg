@@ -23,8 +23,8 @@ jobs:
       fail-fast: false # prevent test to stop if one fails
       matrix:
         node-version: [22.x, 24.x]
-        # `github` is the caller's context. Pushes to main were already tested
-        # on the PR; Linux alone keeps Codecov's main baseline.
+        # Pushes to main (caller's event) were already tested on the PR; Linux
+        # alone keeps Codecov's main baseline.
         os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
         # Drops the other version; update this if node-version gets a third entry.
         exclude:
