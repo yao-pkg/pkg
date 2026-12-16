@@ -6,6 +6,11 @@ on:
       - main
   pull_request:
 
+# A new push to a PR cancels its older run so stale runs don't hold runner slots.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # Detect whether anything outside docs-site/ changed. Docs-only PRs still
   # trigger the downstream jobs so their required status checks report, but
@@ -62,8 +67,8 @@ jobs:
       # uploaded from the canonical Ubuntu cells in `.github/workflows/test.yml`
       # with `flags: e2e`; Codecov merges the two flags via carryforward (see
       # codecov.yml) so PR reports reflect unit + e2e combined. The `build`
-      # matrix runs `yarn test:unit` on 3 OS × Node 22/24 to verify platform
-      # behavior; this is the single canonical unit-coverage upload.
+      # matrix runs `yarn test:unit` across its OS × Node cells to verify
+      # platform behavior; this is the single canonical unit-coverage upload.
       - if: needs.changes.outputs.code == 'true'
         run: yarn coverage:unit
       - if: needs.changes.outputs.code == 'true'
@@ -76,7 +81,7 @@ jobs:
           flags: unit
           fail_ci_if_error: false
 
-  # Sanity check: `yarn build` succeeds on every supported OS + Node combo.
+  # Sanity check: `yarn build` succeeds on Linux/Windows × every Node version.
   # Runs in parallel with tests (they don't consume this job's output) so
   # failures still mark the PR red without gating the test jobs.
   build:
@@ -85,7 +90,10 @@ jobs:
       fail-fast: false # prevent test to stop if one fails
       matrix:
         node-version: [22.x, 24.x]
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # No macOS: the org shares 5 macOS runners and the build output is
+        # OS-independent. macOS test cells run the Ubuntu-built artifact.
+        # Pushes to main were already tested on the PR, so they run Linux only.
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -115,6 +123,9 @@ jobs:
     with:
       npm_command: test:host
       should_run: ${{ needs.changes.outputs.code }}
+      # macOS runs one Node version per command. `test_host / test (22.x,
+      # macos-latest)` is a required check: change the main ruleset with this.
+      macos_node: 22.x
 
   test_22:
     needs: [changes, build_artifact]
@@ -123,6 +134,7 @@ jobs:
     with:
       npm_command: test:22
       should_run: ${{ needs.changes.outputs.code }}
+      macos_node: 22.x
 
   test_24:
     needs: [changes, build_artifact]
@@ -131,3 +143,4 @@ jobs:
     with:
       npm_command: test:24
       should_run: ${{ needs.changes.outputs.code }}
+      macos_node: 24.x
