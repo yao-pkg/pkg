@@ -31,6 +31,7 @@ jobs:
   build_artifact:
     needs: changes
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - if: needs.changes.outputs.code == 'true'
         uses: actions/checkout@v4
@@ -86,6 +87,7 @@ jobs:
         node-version: [22.x, 24.x]
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
     steps:
       - if: needs.changes.outputs.code == 'true'
         uses: actions/checkout@v4
