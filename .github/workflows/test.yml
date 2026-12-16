@@ -21,6 +21,8 @@ jobs:
         node-version: [22.x, 24.x]
         os: [ubuntu-latest, windows-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    # Green runs take 3-13 min; leave room for new tests.
+    timeout-minutes: 25
     steps:
       - if: inputs.should_run == 'true'
         uses: actions/checkout@v4
@@ -70,18 +72,15 @@ jobs:
         run: yarn ${{ inputs.npm_command }}
         env:
           CI: true
-        timeout-minutes: 30
 
       - if: inputs.should_run == 'true' && steps.cov.outputs.coverage == 'true' && inputs.npm_command == 'test:22'
         run: yarn coverage:e2e
         env:
           CI: true
-        timeout-minutes: 40
       - if: inputs.should_run == 'true' && steps.cov.outputs.coverage == 'true' && inputs.npm_command == 'test:24'
         run: yarn coverage:e2e:24
         env:
           CI: true
-        timeout-minutes: 40
 
       - if: inputs.should_run == 'true' && steps.cov.outputs.coverage == 'true'
         name: Upload e2e coverage to Codecov
