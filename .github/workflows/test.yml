@@ -13,13 +13,26 @@ on:
         type: string
         required: false
         default: 'true'
+      os:
+        description: 'JSON array of runner labels to test on.'
+        type: string
+        required: false
+        default: '["ubuntu-latest","windows-latest","macos-latest"]'
+      macos_node:
+        description: 'The one Node version macOS runs for this command; the org shares only 5 macOS runners.'
+        type: string
+        required: false
+        default: '22.x'
 jobs:
   test:
     strategy:
       fail-fast: false # prevent test to stop if one fails
       matrix:
         node-version: [22.x, 24.x]
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(inputs.os) }}
+        exclude:
+          - os: macos-latest
+            node-version: ${{ inputs.macos_node == '22.x' && '24.x' || '22.x' }}
     runs-on: ${{ matrix.os }}
     # Green runs take 3-13 min; leave room for new tests.
     timeout-minutes: 25
