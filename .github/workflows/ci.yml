@@ -20,17 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: ${{ steps.filter.outputs.code }}
-      os: ${{ steps.os.outputs.list }}
     steps:
-      # Pushes to main were already tested on the PR; Linux alone keeps
-      # Codecov's main baseline without spending Windows/macOS slots.
-      - id: os
-        run: |
-          if [ "${{ github.event_name }}" = push ]; then
-            echo 'list=["ubuntu-latest"]' >> "$GITHUB_OUTPUT"
-          else
-            echo 'list=["ubuntu-latest","windows-latest","macos-latest"]' >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
         id: filter
@@ -77,8 +67,9 @@ jobs:
       # uploaded from the canonical Ubuntu cells in `.github/workflows/test.yml`
       # with `flags: e2e`; Codecov merges the two flags via carryforward (see
       # codecov.yml) so PR reports reflect unit + e2e combined. The `build`
-      # matrix runs `yarn test:unit` on Linux/Windows × Node 22/24 to verify platform
-      # behavior; this is the single canonical unit-coverage upload.
+      # matrix runs `yarn test:unit` on Linux/Windows × Node 22/24 (Linux only
+      # on push to main) to verify platform behavior; this is the single
+      # canonical unit-coverage upload.
       - if: needs.changes.outputs.code == 'true'
         run: yarn coverage:unit
       - if: needs.changes.outputs.code == 'true'
@@ -91,7 +82,7 @@ jobs:
           flags: unit
           fail_ci_if_error: false
 
-  # Sanity check: `yarn build` succeeds on every supported OS + Node combo.
+  # Sanity check: `yarn build` succeeds on Linux/Windows × every Node version.
   # Runs in parallel with tests (they don't consume this job's output) so
   # failures still mark the PR red without gating the test jobs.
   build:
@@ -100,11 +91,10 @@ jobs:
       fail-fast: false # prevent test to stop if one fails
       matrix:
         node-version: [22.x, 24.x]
-        os: ${{ fromJSON(needs.changes.outputs.os) }}
-        # The org shares 5 macOS runners; the build output is OS-independent
-        # and the macOS test cells already build and run on it.
-        exclude:
-          - os: macos-latest
+        # No macOS: the org shares 5 macOS runners and the build output is
+        # OS-independent. macOS test cells run the Ubuntu-built artifact.
+        # Pushes to main were already tested on the PR, so they run Linux only.
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -134,7 +124,7 @@ jobs:
     with:
       npm_command: test:host
       should_run: ${{ needs.changes.outputs.code }}
-      os: ${{ needs.changes.outputs.os }}
+      # macOS runs one Node version per command; host tests take the oldest.
       macos_node: 22.x
 
   test_22:
@@ -144,7 +134,6 @@ jobs:
     with:
       npm_command: test:22
       should_run: ${{ needs.changes.outputs.code }}
-      os: ${{ needs.changes.outputs.os }}
       macos_node: 22.x
 
   test_24:
@@ -154,5 +143,4 @@ jobs:
     with:
       npm_command: test:24
       should_run: ${{ needs.changes.outputs.code }}
-      os: ${{ needs.changes.outputs.os }}
       macos_node: 24.x
