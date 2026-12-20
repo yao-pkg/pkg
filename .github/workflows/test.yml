@@ -13,13 +13,23 @@ on:
         type: string
         required: false
         default: 'true'
+      macos_node:
+        description: 'The one Node version macOS runs for this command; the org shares only 5 macOS runners.'
+        type: string
+        required: true
 jobs:
   test:
     strategy:
       fail-fast: false # prevent test to stop if one fails
       matrix:
         node-version: [22.x, 24.x]
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Pushes to main (caller's event) were already tested on the PR; Linux
+        # alone keeps Codecov's main baseline.
+        os: ${{ fromJSON(github.event_name == 'push' && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
+        # Drops the other version; update this if node-version gets a third entry.
+        exclude:
+          - os: macos-latest
+            node-version: ${{ inputs.macos_node == '22.x' && '24.x' || '22.x' }}
     runs-on: ${{ matrix.os }}
     # Green runs take 3-13 min; leave room for new tests.
     timeout-minutes: 25
