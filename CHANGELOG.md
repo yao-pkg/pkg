@@ -1,5 +1,19 @@
 # Changelog
 
+## [6.27.0](https://github.com/yao-pkg/pkg/compare/v6.26.3...v6.27.0) (2026-12-21)
+
+### Features
+
+- bump fetch 3.6.11 with nodejs 22.24.0, 24.24.0, 26.15.1 ([#351](https://github.com/yao-pkg/pkg/issues/351)) ([1c015c6](https://github.com/yao-pkg/pkg/commit/1c015c68355f90430f3ec10d8822bae9cf0c7a8c))
+
+### Bug Fixes
+
+- **deps:** upgrade tar to v8.1.8 ([#346](https://github.com/yao-pkg/pkg/issues/346)) ([94d13c7](https://github.com/yao-pkg/pkg/commit/94d13c7e61efc5cdbe2b33230972696f98116e1e))
+
+### Documentation
+
+- add Cybus as sponsor, move dotenvx to past sponsors ([#348](https://github.com/yao-pkg/pkg/issues/348)) ([61a6aef](https://github.com/yao-pkg/pkg/commit/61a6aefe297290f6ee2e9001a1035d2750df7bf6))
+
 ## [6.26.3](https://github.com/yao-pkg/pkg/compare/v6.26.2...v6.26.3) (2026-12-05)
 
 ### Features
