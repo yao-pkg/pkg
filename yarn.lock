@@ -846,10 +846,10 @@
     "@typescript-eslint/types" "8.55.0"
     eslint-visitor-keys "^4.2.1"
 
-"@yao-pkg/pkg-fetch@3.6.10":
-  version "3.6.10"
-  resolved "https://registry.yarnpkg.com/@yao-pkg/pkg-fetch/-/pkg-fetch-3.6.10.tgz#0db6f58e85a38c262d96591936b3b69a0f19c216"
-  integrity sha512-9c0RWpIwvzMMlx6LMqpVEWKbaVVoaIVlNv561tpA/7kLdvErGVLcVBSXnUc4cp4nFtkfMAozn1pTjdmgERoH5Q==
+"@yao-pkg/pkg-fetch@3.6.11":
+  version "3.6.11"
+  resolved "https://registry.yarnpkg.com/@yao-pkg/pkg-fetch/-/pkg-fetch-3.6.11.tgz#c9a9e3b8d53c7eb23cccb5dd41c91521e2c1f957"
+  integrity sha512-XgCnBWCyYFsXPy34fyBYQRX7wxnCxBa+lGtVhn8tgijNdvkxBfDd4YzpUoxpBB5bwqnUwbrTqfXCDoraiVo+Pg==
   dependencies:
     picocolors "^1.1.0"
     progress "^2.0.3"
