@@ -3,13 +3,11 @@
 'use strict';
 
 /*
- * A test with a large number of modules with symlinks
- * (installed with npm) and compress
+ * A test with a large number of modules installed
+ * via pnpm, including symlinks, with compression.
  *
- * node-opcua is pinned to 2.181.0 in package.json: 2.184.0 made the packages
- * ESM ("type": "module", import.meta.dirname), which esbuild's CJS bundle
- * resolves to undefined — node-opcua-nodesets then calls path.join(undefined).
- * Unpin only together with an esbuild config that emits ESM.
+ * Use ESM output to preserve import.meta.dirname
+ * required by newer versions of node-opcua.
  */
 
 const fs = require('fs');
@@ -111,8 +109,9 @@ function esbuildBuild(entryPoint) {
       'esbuild',
       entryPoint,
       '--bundle',
-      '--outfile=' + path.join(buildDir, pkgJson.main),
+      '--outfile=' + pkgJson.bin,
       '--platform=node',
+      '--format=esm',
     ],
     { cwd: __dirname, expect: 0, shell: isWindows },
   );
