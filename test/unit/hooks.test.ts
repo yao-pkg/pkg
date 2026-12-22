@@ -101,15 +101,16 @@ describe('runPostBuild', () => {
     assert.equal(received, '/tmp/my-bin');
   });
 
-  it('shell form sees PKG_OUTPUT env', async () => {
-    // Smoke test using a portable shell-ism that succeeds only when
-    // PKG_OUTPUT is set. printenv emits the value or returns 1 on miss.
+  it('shell form sees PKG_OUTPUT env with the exact path', async () => {
+    // Asserts the *value*, not just presence, so a hook passed the wrong
+    // path (or a constant) would fail. The shell exits non-zero on mismatch,
+    // which makes runPostBuild reject.
     await runPostBuild(
       {
         postBuild:
           process.platform === 'win32'
-            ? 'if "%PKG_OUTPUT%"=="" (exit 1)'
-            : 'test -n "$PKG_OUTPUT"',
+            ? 'if not "%PKG_OUTPUT%"=="/tmp/seen" (exit 1)'
+            : '[ "$PKG_OUTPUT" = "/tmp/seen" ]',
       } as PkgOptions,
       '/tmp/seen',
     );
@@ -213,6 +214,144 @@ describe('runTransform', () => {
     );
     assert.equal(records['/snap/a.js'].body, 'ORIGINAL');
     assert.equal(records['/snap/b.json'].body, '{"K":1}');
+  });
+
+  it('always hands the hook a Buffer, even for string bodies', async () => {
+    const records = makeRecords();
+    const types: string[] = [];
+    await runTransform(
+      {
+        transform: (_file, contents) => {
+          types.push(Buffer.isBuffer(contents) ? 'buffer' : typeof contents);
+        },
+      } as PkgOptions,
+      records,
+    );
+    assert.deepEqual(types.sort(), ['buffer', 'buffer']);
+  });
+
+  it('inlines a source map when transform returns { code, map }', async () => {
+    const records = makeRecords();
+    await runTransform(
+      {
+        transform: () => ({
+          code: 'console.log(1)',
+          map: { version: 3, sources: ['a.js'], mappings: 'AAAA' },
+        }),
+      } as PkgOptions,
+      records,
+    );
+    const out = records['/snap/a.js'].body as string;
+    assert.match(
+      out,
+      /^console\.log\(1\)\n\/\/# sourceMappingURL=data:application\/json;charset=utf-8;base64,/,
+    );
+    const b64 = out.split('base64,')[1].trim();
+    const decoded = JSON.parse(Buffer.from(b64, 'base64').toString('utf8'));
+    assert.equal(decoded.version, 3);
+    assert.equal(decoded.mappings, 'AAAA');
+  });
+
+  it('accepts a string map and replaces an existing sourceMappingURL', async () => {
+    const records = makeRecords();
+    await runTransform(
+      {
+        transform: () => ({
+          code: 'X\n//# sourceMappingURL=old.js.map',
+          map: '{"version":3}',
+        }),
+      } as PkgOptions,
+      records,
+    );
+    const out = records['/snap/a.js'].body as string;
+    assert.ok(!out.includes('old.js.map'), 'stale sourceMappingURL leaked');
+    assert.match(out, /sourceMappingURL=data:application\/json/);
+  });
+
+  it('uses code as-is when { code } carries no map', async () => {
+    const records = makeRecords();
+    await runTransform(
+      { transform: () => ({ code: 'just-code' }) } as PkgOptions,
+      records,
+    );
+    assert.equal(records['/snap/a.js'].body, 'just-code');
+  });
+
+  it('rejects { code } of a non-string/non-Buffer type', async () => {
+    const records = makeRecords();
+    await assert.rejects(
+      runTransform(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        { transform: () => ({ code: 42 as any }) } as PkgOptions,
+        records,
+      ),
+      /returned \{ code: number \}; code must be a string or Buffer/,
+    );
+  });
+
+  it('decodes a Buffer map as JSON text', async () => {
+    const records = makeRecords();
+    await runTransform(
+      {
+        transform: () => ({ code: 'X', map: Buffer.from('{"version":3}') }),
+      } as PkgOptions,
+      records,
+    );
+    const b64 = (records['/snap/a.js'].body as string).split('base64,')[1];
+    assert.deepEqual(JSON.parse(Buffer.from(b64, 'base64').toString()), {
+      version: 3,
+    });
+  });
+
+  it('treats a null or empty map as no map', async () => {
+    for (const map of [null, '']) {
+      const records = makeRecords();
+      await runTransform(
+        { transform: () => ({ code: 'X', map }) } as PkgOptions,
+        records,
+      );
+      assert.equal(records['/snap/a.js'].body, 'X');
+    }
+  });
+
+  it('replaces a trailing CRLF sourceMappingURL on Buffer code', async () => {
+    const records = makeRecords();
+    await runTransform(
+      {
+        transform: () => ({
+          code: Buffer.from('X\r\n//# sourceMappingURL=old.js.map\r\n'),
+          map: '{"version":3}',
+        }),
+      } as PkgOptions,
+      records,
+    );
+    const out = records['/snap/a.js'].body as string;
+    assert.equal(out.match(/sourceMappingURL=/g)?.length, 1);
+    assert.ok(!out.includes('old.js.map'), 'stale sourceMappingURL leaked');
+  });
+
+  it('rejects { map } of an unsupported type', async () => {
+    const records = makeRecords();
+    await assert.rejects(
+      runTransform(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        { transform: () => ({ code: 'X', map: 42 as any }) } as PkgOptions,
+        records,
+      ),
+      /returned \{ map: number \}; map must be/,
+    );
+  });
+
+  it('rejects an object without code', async () => {
+    const records = makeRecords();
+    await assert.rejects(
+      runTransform(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        { transform: () => ({ map: { version: 3 } }) as any } as PkgOptions,
+        records,
+      ),
+      /returned object; expected string, Buffer, \{ code, map \}, or undefined/,
+    );
   });
 
   it('replaces body when transform returns a Buffer', async () => {
