@@ -25,6 +25,25 @@ const content = fs.readFileSync(path.join(__dirname, 'data.json'), 'utf8');
 const parsed = JSON.parse(content);
 console.log('readFile:' + parsed.test);
 
+// Test opening a packaged file through a virtual file descriptor.
+const fd = fs.openSync(path.join(__dirname, 'data.json'), 'r');
+const buffer = Buffer.alloc(64);
+const bytesRead = fs.readSync(fd, buffer, 0, buffer.length, 0);
+console.log('open-fstat:' + (fs.fstatSync(fd).size > 0));
+console.log(
+  'open-read:' +
+    buffer.subarray(0, bytesRead).toString('utf8').includes('"test": "ok"'),
+);
+fs.closeSync(fd);
+
+// Test openSync's error path for a missing packaged file.
+try {
+  fs.openSync(path.join(__dirname, 'does-not-exist.txt'), 'r');
+  console.log('open-missing:no-error');
+} catch (e) {
+  console.log('open-missing:' + e.code);
+}
+
 // Test error path: statSync on non-existent file should throw
 try {
   fs.statSync(path.join(__dirname, 'does-not-exist.txt'));

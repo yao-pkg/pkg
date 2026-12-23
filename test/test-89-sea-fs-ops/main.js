@@ -30,6 +30,9 @@ const expectedOutput =
   'dir-isDir:true\n' +
   'readdir:data.json,index.js,package.json\n' +
   'readFile:ok\n' +
+  'open-fstat:true\n' +
+  'open-read:true\n' +
+  'open-missing:ENOENT\n' +
   'stat-missing:ENOENT\n' +
   'read-missing:ENOENT\n' +
   'exists-dir-slash:true\n' +

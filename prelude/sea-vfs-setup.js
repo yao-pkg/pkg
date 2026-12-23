@@ -236,6 +236,16 @@ function _enoent(syscall, filePath) {
   );
 }
 
+function _erofs(syscall, filePath) {
+  var shown = toCallerPath(filePath);
+  return shared.makeFsError(
+    'EROFS: read-only file system, ' + syscall + " '" + shown + "'",
+    'EROFS',
+    syscall,
+    shown,
+  );
+}
+
 // /////////////////////////////////////////////////////////////////
 // SEA PROVIDER ////////////////////////////////////////////////////
 // /////////////////////////////////////////////////////////////////
@@ -321,6 +331,7 @@ class SEAProvider extends MemoryProvider {
     super();
     this._manifest = seaManifest;
     this._fileCache = new Map();
+    this._openedFiles = new Set();
     this._symlinks = seaManifest.symlinks;
     this._resolve = shared.makeSymlinkResolver(this._symlinks, '/');
 
@@ -443,6 +454,29 @@ class SEAProvider extends MemoryProvider {
     var copy = Buffer.allocUnsafe(buf.length);
     buf.copy(copy);
     return copy;
+  }
+
+  openSync(filePath, flags, mode) {
+    var p = this._resolveSymlink(filePath);
+    flags = flags || 'r';
+    if (flags !== 'r') throw _erofs('open', filePath);
+    if (!(p in this._manifest.stats) || this._manifest.stats[p].isDirectory) {
+      throw _enoent('open', filePath);
+    }
+
+    // MemoryProvider's file handles read from its in-memory tree. Materialize
+    // an archive file there on first open so the VFS can use its normal
+    // descriptor implementation without loading the whole archive at startup.
+    if (!this._openedFiles.has(p)) {
+      var handle = super.openSync(p, 'w', mode);
+      try {
+        handle.writeFileSync(this.readFileSync(p));
+      } finally {
+        handle.closeSync();
+      }
+      this._openedFiles.add(p);
+    }
+    return super.openSync(p, flags, mode);
   }
 
   // A plain string: the VFS maps it into the mount, then the
