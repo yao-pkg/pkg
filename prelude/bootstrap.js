@@ -590,7 +590,11 @@ function payloadFileSync(pointer) {
   const temporaryFiles = {};
   let tmpFolder = '';
   process.on('beforeExit', () => {
+    // beforeExit fires again when another listener schedules more work: remove
+    // the folder once, and extract into a new one if a file is opened after it.
     removeTemporaryFolderAndContent(tmpFolder);
+    tmpFolder = '';
+    for (const key of Object.keys(temporaryFiles)) delete temporaryFiles[key];
   });
   function deflateSync(snapshotFilename) {
     if (!tmpFolder) {
