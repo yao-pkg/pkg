@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 
 import {
@@ -6,6 +8,7 @@ import {
   getNodeArchive,
   getNodeDist,
   getNodeVersion,
+  getSeaCacheDir,
   resolveSharedNodeVersion,
 } from '../../lib/sea';
 import type { NodeTarget } from '../../lib/types';
@@ -235,5 +238,23 @@ describe('assertSingleTargetRange', () => {
       () => assertSingleTargetRange([target('node22'), target('node24')]),
       /got node22, node24\).*run pkg once per Node major/,
     );
+  });
+});
+
+describe('getSeaCacheDir', () => {
+  const saved = process.env.PKG_CACHE_PATH;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.PKG_CACHE_PATH;
+    else process.env.PKG_CACHE_PATH = saved;
+  });
+
+  it('defaults to ~/.pkg-cache/sea', () => {
+    delete process.env.PKG_CACHE_PATH;
+    assert.equal(getSeaCacheDir(), join(homedir(), '.pkg-cache', 'sea'));
+  });
+
+  it('honours PKG_CACHE_PATH (#326)', () => {
+    process.env.PKG_CACHE_PATH = join('/tmp', 'my-cache');
+    assert.equal(getSeaCacheDir(), join('/tmp', 'my-cache', 'sea'));
   });
 });
