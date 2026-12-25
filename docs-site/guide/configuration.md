@@ -85,7 +85,7 @@ Precedence (highest to lowest):
 2. Auto-discovered `.pkgrc` / `.pkgrc.json` / `pkg.config.js` / `pkg.config.cjs` / `pkg.config.mjs`
 3. `pkg` field in `package.json`
 
-When both a pkgrc and a `pkg` field in `package.json` are present, the pkgrc wins and `pkg` logs a warning. `name` and `bin` are still read from `package.json`.
+When both a pkgrc and a `pkg` field in `package.json` are present, the pkgrc wins and `pkg` logs a warning. Fields outside `pkg`, such as `name`, `bin` and `dependencies`, are still read from `package.json`.
 
 ## Full schema
 

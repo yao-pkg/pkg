@@ -12,7 +12,7 @@ import { plusx } from './chmod';
 import producer from './producer';
 import refine from './refiner';
 import { shutdown } from './fabricator';
-import walk, { Marker, WalkerParams } from './walker';
+import walk, { WalkerParams } from './walker';
 import {
   Target,
   NodeTarget,
@@ -26,6 +26,7 @@ import { signMachOExecutable } from './mach-o';
 import pkgOptions from './options';
 import sea, { seaEnhanced, signMacOSIfNeeded } from './sea';
 import {
+  buildMarker,
   parseInput,
   resolveConfig,
   isConfiguration,
@@ -37,23 +38,6 @@ export type { PkgBaseOptions, PkgExecOptions, PkgCompressType };
 const { version } = JSON.parse(
   readFileSync(path.join(__dirname, '../package.json'), 'utf-8'),
 );
-
-function buildMarker(
-  configJson: Record<string, unknown> | undefined,
-  config: string | undefined,
-  inputJson: Record<string, unknown> | undefined,
-  input: string,
-): Marker {
-  const marker: Marker = configJson
-    ? { config: configJson, base: path.dirname(config!), configPath: config! }
-    : {
-        config: inputJson || {},
-        base: path.dirname(input),
-        configPath: input,
-      };
-  marker.toplevel = true;
-  return marker;
-}
 
 // http://www.openwall.com/lists/musl/2012/12/08/4
 
