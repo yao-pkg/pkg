@@ -8,7 +8,7 @@ import { system } from '@yao-pkg/pkg-fetch';
 import { log, wasReported } from './log';
 import { isPackageJson } from './common';
 import { CompressType } from './compress_type';
-import { NodeTarget, PkgExecOptions, PkgOptions } from './types';
+import { Marker, NodeTarget, PkgExecOptions, PkgOptions } from './types';
 
 // ---------------------------------------------------------------------------
 // File discovery / loading
@@ -762,6 +762,32 @@ async function resolveConfigFile(
   }
 
   return { config, configJson };
+}
+
+/**
+ * Build the walker's top-level marker. A config file only replaces the
+ * package.json fields that it sets: the walker needs the others too, such as
+ * `dependencies`.
+ */
+export function buildMarker(
+  configJson: Record<string, unknown> | undefined,
+  config: string | undefined,
+  inputJson: Record<string, unknown> | undefined,
+  input: string,
+): Marker {
+  const marker: Marker = configJson
+    ? {
+        config: { ...inputJson, ...configJson },
+        base: path.dirname(config!),
+        configPath: config!,
+      }
+    : {
+        config: inputJson || {},
+        base: path.dirname(input),
+        configPath: input,
+      };
+  marker.toplevel = true;
+  return marker;
 }
 
 /**
