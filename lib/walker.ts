@@ -3,7 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import module, { builtinModules } from 'module';
 import picomatch from 'picomatch';
-import { globSync } from 'tinyglobby';
+import { convertPathToPattern, globSync } from 'tinyglobby';
 
 import {
   ALIAS_AS_RELATIVE,
@@ -186,11 +186,13 @@ function upon(p: string, base: string) {
     negate = true;
   }
 
-  p = path.join(base, p);
-
   if (win32) {
     p = p.replace(/\\/g, '/');
   }
+
+  // `base` is a real directory, not a pattern: escape characters such as
+  // ( ) [ ] so that they are matched literally
+  p = path.posix.join(convertPathToPattern(base), p);
 
   if (negate) {
     p = `!${p}`;
